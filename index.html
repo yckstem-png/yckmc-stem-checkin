@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>余振強盃 STEM 計算思維評估 — 快速點名系統</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.96); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #qr-reader video {
+      border-radius: 0.75rem;
+      object-fit: cover;
+    }
+    #qr-reader__dashboard_section_csr button,
+    #qr-reader__dashboard_section_swaplink {
+      font-size: 0.875rem !important;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+          <i data-lucide="qr-code" class="w-5 h-5 text-indigo-300"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">余振強盃 STEM 計算思維評估</h1>
+            <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">快速點名系統</span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">2026年12月5日 (六) 下午 3:00–4:00 · 余振強紀念中學 · 憑評估證認考</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-sound" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="切換音效提示">
+          <i data-lucide="volume-2" class="w-4 h-4 text-emerald-400" id="icon-sound"></i>
+          <span id="label-sound">音效開</span>
+        </button>
+        <button id="btn-open-import" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>匯入名單</span>
+        </button>
+        <button id="btn-open-export" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>匯出／多機合併</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+    <!-- KPI Summary Bar -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+          <span>總報名人數</span>
+          <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="stat-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900">199</span>
+          <span class="text-xs text-slate-400">人</span>
+        </div>
+        <div class="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-emerald-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-emerald-700 mb-1">
+          <span>已憑證報到</span>
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="stat-checked" class="text-2xl sm:text-3xl font-extrabold text-emerald-600">0</span>
+          <span id="stat-rate" class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">0.0%</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">已核對評估證 QR Code</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-1">
+          <span>尚未報到</span>
+          <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="stat-pending" class="text-2xl sm:text-3xl font-extrabold text-slate-800">199</span>
+          <span class="text-xs text-slate-400">人</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">等候進場核證</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-rose-200/80 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-rose-700 mb-1">
+          <span>未帶評估證／待核</span>
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="stat-nocert" class="text-2xl sm:text-3xl font-extrabold text-rose-600">0</span>
+          <span class="text-xs text-slate-400">人</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1.5">需職員覆核方可認考</p>
+      </div>
+    </section>
+
+    <!-- Scanner + Feedback Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: Fast Check-in Station (7 cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+        <!-- Mode Tabs -->
+        <div class="flex items-center justify-between border-b border-slate-200 px-4 pt-3 bg-slate-50/70">
+          <div class="flex gap-1" role="tablist">
+            <button id="tab-scanner" type="button" class="px-3.5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 bg-white flex items-center gap-1.5 transition">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+              <span>條碼槍／快速輸入</span>
+            </button>
+            <button id="tab-camera" type="button" class="px-3.5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-1.5 transition">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              <span>鏡頭掃描 QR</span>
+            </button>
+          </div>
+          <span class="hidden sm:inline-flex items-center gap-1 text-xs text-slate-500 pb-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            格式：YCKCT2526001–199
+          </span>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-4 flex-1 flex flex-col justify-between">
+          <!-- Panel 1: USB Barcode Scanner / Keyboard Fast Input -->
+          <div id="panel-scanner" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <label for="scan-input" class="text-sm font-semibold text-slate-700">掃描評估證 QR Code 或輸入評估編號</label>
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+                <input id="chk-autofocus" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>鎖定自動聚焦（條碼槍適用）</span>
+              </label>
+            </div>
+            <form id="scan-form" class="flex gap-2">
+              <div class="relative flex-1">
+                <i data-lucide="qr-code" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="scan-input"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="掃描 YCKCT2526001 或直接輸入 001 按 Enter"
+                  class="w-full pl-11 pr-4 py-3.5 text-base sm:text-lg font-mono font-semibold bg-slate-50 border-2 border-indigo-200 rounded-xl focus:outline-none focus:border-indigo-600 focus:bg-white transition"
+                />
+              </div>
+              <button type="submit" class="px-5 py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold rounded-xl shadow-sm transition shrink-0 flex items-center gap-1.5">
+                <i data-lucide="check" class="w-5 h-5"></i>
+                <span>報到</span>
+              </button>
+            </form>
+
+            <!-- Quick Test / Demo Controls -->
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <span class="text-xs font-medium text-slate-400">快速測試：</span>
+              <button id="btn-sim-001" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 font-mono transition border border-slate-200">
+                掃描 YCKCT2526001 (黃俊熹)
+              </button>
+              <button id="btn-sim-random" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 transition border border-slate-200">
+                模擬下一位學生掃描
+              </button>
+              <button id="btn-sim-invalid" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 transition border border-slate-200">
+                測試無效證件
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel 2: Camera QR Scanner -->
+          <div id="panel-camera" class="hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm font-semibold text-slate-700">使用手機、平板或電腦鏡頭即時掃描評估證</p>
+              <div class="flex gap-2">
+                <button id="btn-start-cam" type="button" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+                  <i data-lucide="video" class="w-4 h-4"></i>
+                  <span>啟動鏡頭</span>
+                </button>
+                <button id="btn-stop-cam" type="button" class="hidden px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+                  <i data-lucide="video-off" class="w-4 h-4"></i>
+                  <span>停止鏡頭</span>
+                </button>
+              </div>
+            </div>
+            <div id="camera-wrapper" class="relative bg-slate-900 rounded-xl overflow-hidden min-h-[220px] flex items-center justify-center border border-slate-200">
+              <div id="qr-reader" class="w-full"></div>
+              <div id="camera-placeholder" class="text-center p-6 text-slate-400">
+                <i data-lucide="camera" class="w-10 h-10 mx-auto mb-2 opacity-60"></i>
+                <p class="text-sm font-medium text-slate-300">點擊「啟動鏡頭」開始連續掃描</p>
+                <p class="text-xs mt-1 text-slate-400">支援後置鏡頭自動對焦；同一編號 2 秒內不會重複觸發</p>
+              </div>
+            </div>
+            <p id="camera-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+          </div>
+
+          <!-- Instant Result Banner -->
+          <div id="scan-result" class="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-4 sm:p-5 transition-all">
+            <div class="flex items-center gap-3.5 text-slate-400">
+              <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                <i data-lucide="scan" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-slate-600">準備就緒，等候掃描學生評估證</p>
+                <p class="text-xs text-slate-400 mt-0.5">掃描後將即時顯示學生姓名、學校、評估編號並發出提示音。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Scan Feed (5 cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <div class="flex items-center gap-2">
+            <i data-lucide="history" class="w-4 h-4 text-indigo-600"></i>
+            <h2 class="text-sm font-bold text-slate-800">即時報到紀錄</h2>
+          </div>
+          <span id="feed-count" class="text-xs font-medium text-slate-500">0 筆紀錄</span>
+        </div>
+        <div id="recent-feed" class="divide-y divide-slate-100 overflow-y-auto max-h-[340px] scrollbar-thin flex-1">
+          <div class="p-8 text-center text-slate-400 text-sm">
+            暫時未有掃描紀錄
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Full Roster Table -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">參賽學生總名單 (001–199)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">點擊「匯入名單」可從 Excel 貼上全部 203 位學生姓名與學校；亦支援直接按編號掃描點名。</p>
+          </div>
+          <button id="btn-open-reset" type="button" class="text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 transition">
+            重設點名狀態
+          </button>
+        </div>
+
+        <!-- Filters & Search -->
+        <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
+          <div class="flex flex-wrap gap-1.5" id="filter-tabs">
+            <button data-filter="all" type="button" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">全部 (<span data-count="all">199</span>)</button>
+            <button data-filter="checked" type="button" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">已報到 (<span data-count="checked">0</span>)</button>
+            <button data-filter="pending" type="button" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">未報到 (<span data-count="pending">199</span>)</button>
+            <button data-filter="nocert" type="button" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">未帶證／異常 (<span data-count="nocert">0</span>)</button>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
+            <select id="school-filter" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:border-indigo-500 max-w-[200px]">
+              <option value="">所有小學</option>
+            </select>
+            <div class="relative flex-1 sm:w-56">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="search-input" type="text" placeholder="搜尋編號、姓名或學校..." class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 focus:bg-white" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 text-slate-500 text-xs font-semibold border-b border-slate-200">
+              <th class="py-3 px-4 w-20">編號</th>
+              <th class="py-3 px-4 w-36">評估證 QR</th>
+              <th class="py-3 px-4">學生姓名</th>
+              <th class="py-3 px-4">學校名稱</th>
+              <th class="py-3 px-4 w-24">場地</th>
+              <th class="py-3 px-4 w-32">報到狀態</th>
+              <th class="py-3 px-4 w-28">報到時間</th>
+              <th class="py-3 px-4 w-44 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="roster-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="table-info">顯示第 1–50 筆，共 203 筆</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-prev-page" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-40 font-medium">上一頁</button>
+          <span id="page-indicator" class="px-2 font-semibold text-slate-700">1 / 5</span>
+          <button id="btn-next-page" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-40 font-medium">下一頁</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal: Import Roster -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-pop">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 text-indigo-600"></i>
+          <h3 class="text-base font-bold text-slate-900">匯入 203 位學生名單</h3>
+        </div>
+        <button data-close="modal-import" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-sm">
+        <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3.5 text-xs text-indigo-900 space-y-1">
+          <p class="font-semibold">支援兩種最快捷方式：</p>
+          <p>1. 直接從 Excel / Google Sheets 複製三欄（<span class="font-mono font-semibold">評估編號、學生姓名、學校名稱</span>）並貼到下方文字框。</p>
+          <p>2. 上載 CSV 檔案（UTF-8 格式）。系統會自動配對 <span class="font-mono">YCKCT2526 + 3位編號</span>，並保留已有的報到紀錄。</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs cursor-pointer transition border border-slate-200">
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            <span>選擇 CSV 檔案</span>
+            <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
+          </label>
+          <button id="btn-download-template" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition border border-slate-200">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>下載 CSV 範本</span>
+          </button>
+        </div>
+
+        <div>
+          <label for="paste-roster" class="block text-xs font-semibold text-slate-700 mb-1.5">或直接貼上名單（每行一位，以 Tab 或逗號分隔）</label>
+          <textarea id="paste-roster" rows="7" placeholder="001&#9;顧德翊&#9;九龍塘學校(小學部)&#10;002&#9;陳大文&#9;喇沙小學&#10;003&#9;林小美&#9;瑪利諾修院學校(小學部)" class="w-full p-3 font-mono text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white"></textarea>
+        </div>
+        <p id="import-feedback" class="hidden text-xs font-medium"></p>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button data-close="modal-import" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 transition">取消</button>
+        <button id="btn-confirm-import" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">套用名單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Export & Multi-Device Merge -->
+  <div id="modal-export" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden animate-pop">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="download" class="w-5 h-5 text-emerald-600"></i>
+          <h3 class="text-base font-bold text-slate-900">匯出報告及多機點名合併</h3>
+        </div>
+        <button data-close="modal-export" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Excel 報表匯出 (UTF-8 CSV)</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-export-all" type="button" class="p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-left transition">
+              <p class="font-semibold text-slate-800 text-xs">匯出完整點名表</p>
+              <p class="text-xs text-slate-500 mt-0.5">包含全部 203 人狀態與報到時間</p>
+            </button>
+            <button id="btn-export-absent" type="button" class="p-3 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/50 text-left transition">
+              <p class="font-semibold text-slate-800 text-xs">僅匯出缺席／未報到名單</p>
+              <p class="text-xs text-slate-500 mt-0.5">方便開考前廣播或點算人數</p>
+            </button>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-4 space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">多櫃位同時點名合併 (JSON)</p>
+          <p class="text-xs text-slate-500">若當日分開 2–3 個櫃位（多部 iPad/電腦）同時掃描，完場後可各匯出 JSON 紀錄檔，再於主機一鍵合併。</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="btn-export-json" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
+              <i data-lucide="file-json" class="w-4 h-4"></i>
+              <span>匯出本機紀錄 (.json)</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer transition">
+              <i data-lucide="git-merge" class="w-4 h-4"></i>
+              <span>匯入並合併他機紀錄</span>
+              <input id="json-merge-input" type="file" accept=".json" multiple class="hidden" />
+            </label>
+          </div>
+          <p id="merge-feedback" class="hidden text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"></p>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button data-close="modal-export" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Reset Confirmation -->
+  <div id="modal-reset" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden animate-pop">
+      <div class="p-5 space-y-3">
+        <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-base font-bold text-slate-900">確定重設所有點名狀態？</h3>
+        <p class="text-xs text-slate-500 leading-relaxed">此操作會將全部 203 位學生的狀態重設為「尚未報到」並清除即時紀錄，但會保留已匯入的學生姓名與學校名單。</p>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button data-close="modal-reset" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 transition">取消</button>
+        <button id="btn-confirm-reset" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">確認重設</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'yckmc_stem_ct_2026_checkin_v2_199';
+      const QR_PREFIX = 'YCKCT2526';
+      const TOTAL_STUDENTS = 199;
+      const PAGE_SIZE = 50;
+
+      const PRELOADED_ROSTER = [{"id": "001", "qr": "YCKCT2526001", "name": "黃俊熹", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "002", "qr": "YCKCT2526002", "name": "傅翊峯", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "003", "qr": "YCKCT2526003", "name": "鄭涵哲", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "004", "qr": "YCKCT2526004", "name": "林珀皞", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "005", "qr": "YCKCT2526005", "name": "陳子聰", "school": "合一堂學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "006", "qr": "YCKCT2526006", "name": "鄒鴻譽", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "007", "qr": "YCKCT2526007", "name": "朱昊謙", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "008", "qr": "YCKCT2526008", "name": "廖嘉昊", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "009", "qr": "YCKCT2526009", "name": "林東顥", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "010", "qr": "YCKCT2526010", "name": "彭昊", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "011", "qr": "YCKCT2526011", "name": "陳向賢", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "012", "qr": "YCKCT2526012", "name": "譚子洋", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "013", "qr": "YCKCT2526013", "name": "朱哲賢", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "014", "qr": "YCKCT2526014", "name": "馮敏嘉", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "015", "qr": "YCKCT2526015", "name": "余芷頴", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "016", "qr": "YCKCT2526016", "name": "江紫蕎", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "017", "qr": "YCKCT2526017", "name": "周千淳", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "018", "qr": "YCKCT2526018", "name": "敖綽言", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "019", "qr": "YCKCT2526019", "name": "王語晨", "school": "天神嘉諾撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "020", "qr": "YCKCT2526020", "name": "陳宇豪", "school": "天主教領島學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "021", "qr": "YCKCT2526021", "name": "董驍鋒", "school": "獻主會聖馬善樂小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "022", "qr": "YCKCT2526022", "name": "張睿朗", "school": "長沙灣天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "023", "qr": "YCKCT2526023", "name": "ZHONG Yada", "school": "St. Johannes College (Primary Section)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "024", "qr": "YCKCT2526024", "name": "王澤森", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "025", "qr": "YCKCT2526025", "name": "施棨銘", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "026", "qr": "YCKCT2526026", "name": "何家輝", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "027", "qr": "YCKCT2526027", "name": "王翼凡", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "028", "qr": "YCKCT2526028", "name": "李冠林", "school": "合一堂學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "029", "qr": "YCKCT2526029", "name": "潘希諾", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "030", "qr": "YCKCT2526030", "name": "熊洋", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "031", "qr": "YCKCT2526031", "name": "葉嘉俊", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "032", "qr": "YCKCT2526032", "name": "盧浩軒", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "033", "qr": "YCKCT2526033", "name": "楊臻", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "034", "qr": "YCKCT2526034", "name": "孫胤家", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "035", "qr": "YCKCT2526035", "name": "王靖鐈", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "036", "qr": "YCKCT2526036", "name": "黎卓衡", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "037", "qr": "YCKCT2526037", "name": "徐晞然", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "038", "qr": "YCKCT2526038", "name": "倫卓賢", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "039", "qr": "YCKCT2526039", "name": "梁智源", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "040", "qr": "YCKCT2526040", "name": "林道成", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "041", "qr": "YCKCT2526041", "name": "薛皓宇", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "042", "qr": "YCKCT2526042", "name": "林芷悦", "school": "天神嘉諾撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "043", "qr": "YCKCT2526043", "name": "李梓炫", "school": "天主教領島學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "044", "qr": "YCKCT2526044", "name": "李睿承", "school": "獻主會聖馬善樂小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "045", "qr": "YCKCT2526045", "name": "吳宇豐", "school": "長沙灣天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "046", "qr": "YCKCT2526046", "name": "Mao Sizhe", "school": "St. Johannes College (Primary Section)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "047", "qr": "YCKCT2526047", "name": "高晟浩", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "048", "qr": "YCKCT2526048", "name": "黃芓鈞", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "049", "qr": "YCKCT2526049", "name": "丘芷雅", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "050", "qr": "YCKCT2526050", "name": "王韵甯", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "051", "qr": "YCKCT2526051", "name": "薛灝翹", "school": "合一堂學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "052", "qr": "YCKCT2526052", "name": "王希哲", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "053", "qr": "YCKCT2526053", "name": "黃柏威", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "054", "qr": "YCKCT2526054", "name": "胡晉熏", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "055", "qr": "YCKCT2526055", "name": "相鈺琛", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "056", "qr": "YCKCT2526056", "name": "楊靖", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "057", "qr": "YCKCT2526057", "name": "葉毅進", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "058", "qr": "YCKCT2526058", "name": "陳天樂", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "059", "qr": "YCKCT2526059", "name": "吳希揚", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "060", "qr": "YCKCT2526060", "name": "江欣瞳", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "061", "qr": "YCKCT2526061", "name": "陳汝熹", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "062", "qr": "YCKCT2526062", "name": "黃彥睿", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "063", "qr": "YCKCT2526063", "name": "黃柏錡", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "064", "qr": "YCKCT2526064", "name": "王庭懿", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "065", "qr": "YCKCT2526065", "name": "盧峖熹", "school": "天神嘉諾撒學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "066", "qr": "YCKCT2526066", "name": "陳思宇", "school": "天主教領島學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "067", "qr": "YCKCT2526067", "name": "喻子安", "school": "獻主會聖馬善樂小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "068", "qr": "YCKCT2526068", "name": "容樂兒", "school": "長沙灣天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "069", "qr": "YCKCT2526069", "name": "XIE Tianyi", "school": "St. Johannes College (Primary Section)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "070", "qr": "YCKCT2526070", "name": "王銘浩", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "071", "qr": "YCKCT2526071", "name": "歐陽嘉善", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "072", "qr": "YCKCT2526072", "name": "鄭梓謙", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "073", "qr": "YCKCT2526073", "name": "楊靖洋", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "074", "qr": "YCKCT2526074", "name": "黃駿洛", "school": "合一堂學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "075", "qr": "YCKCT2526075", "name": "蔣天笑", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "076", "qr": "YCKCT2526076", "name": "馮詠婷", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "077", "qr": "YCKCT2526077", "name": "林一諾", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "078", "qr": "YCKCT2526078", "name": "柯海晴", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "079", "qr": "YCKCT2526079", "name": "蕭士然", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "080", "qr": "YCKCT2526080", "name": "吳峻宇", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "081", "qr": "YCKCT2526081", "name": "何炫穎", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "082", "qr": "YCKCT2526082", "name": "蘇信遠", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "083", "qr": "YCKCT2526083", "name": "黃學恩", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "084", "qr": "YCKCT2526084", "name": "吳偉豪", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "085", "qr": "YCKCT2526085", "name": "李佐希", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "086", "qr": "YCKCT2526086", "name": "陳柏叡", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "087", "qr": "YCKCT2526087", "name": "何柏璋", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "088", "qr": "YCKCT2526088", "name": "盧保熹", "school": "天神嘉諾撒學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "089", "qr": "YCKCT2526089", "name": "區誠德", "school": "天主教領島學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "090", "qr": "YCKCT2526090", "name": "鄭聖宏", "school": "獻主會聖馬善樂小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "091", "qr": "YCKCT2526091", "name": "黃灝臻", "school": "長沙灣天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "092", "qr": "YCKCT2526092", "name": "張灝煬", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "093", "qr": "YCKCT2526093", "name": "蔡臣熙", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "094", "qr": "YCKCT2526094", "name": "陳殷信", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "095", "qr": "YCKCT2526095", "name": "周晉生", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "096", "qr": "YCKCT2526096", "name": "周以晨", "school": "合一堂學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "097", "qr": "YCKCT2526097", "name": "林汘帆", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "098", "qr": "YCKCT2526098", "name": "何雅誼", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "099", "qr": "YCKCT2526099", "name": "蕭文亮", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "100", "qr": "YCKCT2526100", "name": "林鎧泓", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "101", "qr": "YCKCT2526101", "name": "馬霆軒", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "102", "qr": "YCKCT2526102", "name": "鄭秋涵", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "103", "qr": "YCKCT2526103", "name": "蘇博銘", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "104", "qr": "YCKCT2526104", "name": "李亦禮", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "105", "qr": "YCKCT2526105", "name": "姚梓瑩", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "106", "qr": "YCKCT2526106", "name": "鍾展鵬", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "107", "qr": "YCKCT2526107", "name": "凌偉鴻", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "108", "qr": "YCKCT2526108", "name": "陳凱風", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "109", "qr": "YCKCT2526109", "name": "陳俊霖", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "110", "qr": "YCKCT2526110", "name": "盧盺熹", "school": "天神嘉諾撒學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "111", "qr": "YCKCT2526111", "name": "陳嘉樂", "school": "天主教領島學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "112", "qr": "YCKCT2526112", "name": "李梵冬", "school": "獻主會聖馬善樂小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "113", "qr": "YCKCT2526113", "name": "朱韻澄", "school": "長沙灣天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "114", "qr": "YCKCT2526114", "name": "周朗然", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "115", "qr": "YCKCT2526115", "name": "劉博奇", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "116", "qr": "YCKCT2526116", "name": "王驥諾", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "117", "qr": "YCKCT2526117", "name": "馮莛皓", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "118", "qr": "YCKCT2526118", "name": "林焯峰", "school": "合一堂學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "119", "qr": "YCKCT2526119", "name": "龐鈞元", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "120", "qr": "YCKCT2526120", "name": "曾朗溢", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "121", "qr": "YCKCT2526121", "name": "龔浩銘", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "122", "qr": "YCKCT2526122", "name": "黃詩霖", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "123", "qr": "YCKCT2526123", "name": "陶卓迪", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "124", "qr": "YCKCT2526124", "name": "邱鑫權", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "125", "qr": "YCKCT2526125", "name": "張煒塬", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "126", "qr": "YCKCT2526126", "name": "劉子儀", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "127", "qr": "YCKCT2526127", "name": "黃羽翩", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "128", "qr": "YCKCT2526128", "name": "區淇玥", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "129", "qr": "YCKCT2526129", "name": "郭語辰", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "130", "qr": "YCKCT2526130", "name": "譚曉峰", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "131", "qr": "YCKCT2526131", "name": "陳逸希", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "132", "qr": "YCKCT2526132", "name": "譚懿羚", "school": "天神嘉諾撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "133", "qr": "YCKCT2526133", "name": "黃睿仁", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "134", "qr": "YCKCT2526134", "name": "黃傲天", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "135", "qr": "YCKCT2526135", "name": "胡禧樂", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "136", "qr": "YCKCT2526136", "name": "黎亮宝", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "137", "qr": "YCKCT2526137", "name": "王皓軒", "school": "合一堂學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "138", "qr": "YCKCT2526138", "name": "吳冠臻", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "139", "qr": "YCKCT2526139", "name": "黃浩朗", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "140", "qr": "YCKCT2526140", "name": "黎皓信", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "141", "qr": "YCKCT2526141", "name": "李文灝", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "142", "qr": "YCKCT2526142", "name": "何家慈", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "143", "qr": "YCKCT2526143", "name": "盧定駿", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "144", "qr": "YCKCT2526144", "name": "許維庭", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "145", "qr": "YCKCT2526145", "name": "李御乾", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "146", "qr": "YCKCT2526146", "name": "關巧晴", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "147", "qr": "YCKCT2526147", "name": "趙煜淇", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "148", "qr": "YCKCT2526148", "name": "陳宇駿", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "149", "qr": "YCKCT2526149", "name": "葉楒衡", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "150", "qr": "YCKCT2526150", "name": "陳君羲", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "151", "qr": "YCKCT2526151", "name": "伍紹賢", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "152", "qr": "YCKCT2526152", "name": "李卓諺", "school": "中華基督教會協和小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "153", "qr": "YCKCT2526153", "name": "譚宥謙", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "154", "qr": "YCKCT2526154", "name": "吳懿洛", "school": "九龍塘官立小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "155", "qr": "YCKCT2526155", "name": "王景新", "school": "合一堂學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "156", "qr": "YCKCT2526156", "name": "蔣孫墨", "school": "大角嘴天主教小學（海帆道）", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "157", "qr": "YCKCT2526157", "name": "張云川", "school": "寶血會嘉靈學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "158", "qr": "YCKCT2526158", "name": "王卓朗", "school": "彩雲聖若瑟小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "159", "qr": "YCKCT2526159", "name": "黃琛睿", "school": "油蔴地天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "160", "qr": "YCKCT2526160", "name": "林煒傑", "school": "油蔴地天主教小學(海泓道)", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "161", "qr": "YCKCT2526161", "name": "黎信言", "school": "聖公會聖紀文小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "162", "qr": "YCKCT2526162", "name": "鄭承憲", "school": "聖博德天主教小學(蒲崗村道)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "163", "qr": "YCKCT2526163", "name": "李彦希", "school": "聖方濟各英文小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "164", "qr": "YCKCT2526164", "name": "宋汶恩", "school": "聖羅撒學校", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "165", "qr": "YCKCT2526165", "name": "鄭一鋆", "school": "葛量洪校友會黃埔學校", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "166", "qr": "YCKCT2526166", "name": "唐心言", "school": "慈雲山天主教小學", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "167", "qr": "YCKCT2526167", "name": "容正勤", "school": "九龍塘學校(小學部)", "venue": "禮堂", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "168", "qr": "YCKCT2526168", "name": "張皓翔", "school": "陳瑞祺(喇沙)小學", "venue": "禮堂", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "169", "qr": "YCKCT2526169", "name": "關秉然", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "170", "qr": "YCKCT2526170", "name": "陳誦僖", "school": "中華基督教會協和小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "171", "qr": "YCKCT2526171", "name": "李梓軒", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "172", "qr": "YCKCT2526172", "name": "張愷躍", "school": "九龍塘官立小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "173", "qr": "YCKCT2526173", "name": "朱愷文", "school": "合一堂學校", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "174", "qr": "YCKCT2526174", "name": "趙源誠", "school": "大角嘴天主教小學（海帆道）", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "175", "qr": "YCKCT2526175", "name": "周梓軒", "school": "寶血會嘉靈學校", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "176", "qr": "YCKCT2526176", "name": "王卓誠", "school": "彩雲聖若瑟小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "177", "qr": "YCKCT2526177", "name": "李國能", "school": "油蔴地天主教小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "178", "qr": "YCKCT2526178", "name": "冼家瑩", "school": "油蔴地天主教小學(海泓道)", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "179", "qr": "YCKCT2526179", "name": "陳浚文", "school": "聖公會聖紀文小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "180", "qr": "YCKCT2526180", "name": "莊承峰", "school": "聖博德天主教小學(蒲崗村道)", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "181", "qr": "YCKCT2526181", "name": "戴霆煊", "school": "聖方濟各英文小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "182", "qr": "YCKCT2526182", "name": "趙可澄", "school": "聖羅撒學校", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "183", "qr": "YCKCT2526183", "name": "梁柏堯", "school": "葛量洪校友會黃埔學校", "venue": "117室", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "184", "qr": "YCKCT2526184", "name": "徐煉", "school": "慈雲山天主教小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "185", "qr": "YCKCT2526185", "name": "于梓夢", "school": "Kowloon Tong Bishop Walsh Catholic School", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "186", "qr": "YCKCT2526186", "name": "陳健洋", "school": "中華基督教會協和小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "187", "qr": "YCKCT2526187", "name": "葉家駿", "school": "中華基督教會灣仔堂基道小學 (九龍城)", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "188", "qr": "YCKCT2526188", "name": "劉洧顬", "school": "九龍塘官立小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "189", "qr": "YCKCT2526189", "name": "郝承恩", "school": "合一堂學校", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "190", "qr": "YCKCT2526190", "name": "陳荣城", "school": "大角嘴天主教小學（海帆道）", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "191", "qr": "YCKCT2526191", "name": "蘇心彤", "school": "寶血會嘉靈學校", "venue": "117室", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "192", "qr": "YCKCT2526192", "name": "姚炬軒", "school": "彩雲聖若瑟小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "193", "qr": "YCKCT2526193", "name": "盧俊宇", "school": "油蔴地天主教小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "194", "qr": "YCKCT2526194", "name": "徐希朗", "school": "油蔴地天主教小學(海泓道)", "venue": "117室", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "195", "qr": "YCKCT2526195", "name": "劉洺懿", "school": "聖公會聖紀文小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "196", "qr": "YCKCT2526196", "name": "陳弘曆", "school": "聖博德天主教小學(蒲崗村道)", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "197", "qr": "YCKCT2526197", "name": "黃暉博", "school": "聖方濟各英文小學", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "198", "qr": "YCKCT2526198", "name": "吳貝澄", "school": "聖羅撒學校", "venue": "117室", "grade": "小六", "status": "pending", "checkedAt": null, "method": null, "note": ""}, {"id": "199", "qr": "YCKCT2526199", "name": "張新彦", "school": "葛量洪校友會黃埔學校", "venue": "117室", "grade": "小五", "status": "pending", "checkedAt": null, "method": null, "note": ""}];
+      function createDefaultRoster() {
+        return PRELOADED_ROSTER.map(item => ({ ...item }));
+      }
+
+      // State
+      let state = {
+        students: createDefaultRoster(),
+        feed: [],
+        filter: 'all',
+        schoolFilter: '',
+        search: '',
+        page: 1,
+        soundEnabled: true,
+        activeTab: 'scanner'
+      };
+
+      // Load saved state safely
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.students) && parsed.students.length > 0) {
+            state.students = parsed.students;
+          }
+          if (Array.isArray(parsed.feed)) {
+            state.feed = parsed.feed;
+          }
+          if (typeof parsed.soundEnabled === 'boolean') {
+            state.soundEnabled = parsed.soundEnabled;
+          }
+        }
+      } catch (e) {
+        // Ignore storage restrictions in sandbox
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            students: state.students,
+            feed: state.feed.slice(0, 60),
+            soundEnabled: state.soundEnabled
+          }));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      // Web Audio API feedback tones
+      let audioCtx = null;
+      function playTone(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            audioCtx = new AudioContext();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+
+          function beep(freq, start, dur, wave, gainVal) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(gainVal, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + dur);
+          }
+
+          if (type === 'success') {
+            beep(880, now, 0.09, 'sine', 0.18);
+            beep(1174.66, now + 0.09, 0.14, 'sine', 0.18);
+          } else if (type === 'duplicate') {
+            beep(520, now, 0.1, 'triangle', 0.16);
+            beep(520, now + 0.14, 0.12, 'triangle', 0.16);
+          } else {
+            beep(220, now, 0.25, 'sawtooth', 0.15);
+          }
+        } catch (e) {
+          // Ignore audio errors
+        }
+      }
+
+      function formatTime(date) {
+        const d = date instanceof Date ? date : new Date(date);
+        return d.toTimeString().slice(0, 8);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg, type) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'warn'
+          ? 'bg-amber-600 text-white'
+          : 'bg-slate-900 text-white';
+        el.className = 'px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg animate-pop ' + colors;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.remove();
+        }, 2800);
+      }
+
+      // Normalize scanned input: accepts "YCKCT2526001", "yckct2526001", "001", "1"
+      function resolveStudent(raw) {
+        const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (!cleaned) return null;
+
+        // Exact QR match
+        let found = state.students.find(s => s.qr.toUpperCase() === cleaned);
+        if (found) return found;
+
+        // Numeric ID match (1..203 or 001..203)
+        if (/^\d{1,3}$/.test(cleaned)) {
+          const padded = cleaned.padStart(3, '0');
+          found = state.students.find(s => s.id === padded);
+          if (found) return found;
+        }
+
+        // Extract trailing 3 digits if starts with YCKCT2526
+        const match = cleaned.match(/^YCKCT2526(\d{1,3})$/);
+        if (match) {
+          const padded = match[1].padStart(3, '0');
+          return state.students.find(s => s.id === padded) || null;
+        }
+
+        return null;
+      }
+
+      function renderResultBanner(type, title, subtitle, meta) {
+        const box = document.getElementById('scan-result');
+        const styles = {
+          success: {
+            wrap: 'border-emerald-400 bg-emerald-50 text-emerald-900',
+            iconBg: 'bg-emerald-500 text-white',
+            icon: 'check-circle-2'
+          },
+          duplicate: {
+            wrap: 'border-amber-400 bg-amber-50 text-amber-900',
+            iconBg: 'bg-amber-500 text-white',
+            icon: 'alert-circle'
+          },
+          error: {
+            wrap: 'border-rose-400 bg-rose-50 text-rose-900',
+            iconBg: 'bg-rose-500 text-white',
+            icon: 'x-circle'
+          }
+        }[type];
+
+        box.className = 'rounded-2xl border-2 p-4 sm:p-5 transition-all animate-pop ' + styles.wrap;
+        box.innerHTML = `
+          <div class="flex items-start gap-3.5">
+            <div class="w-12 h-12 rounded-xl ${styles.iconBg} flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="${styles.icon}" class="w-6 h-6"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <p class="text-base sm:text-lg font-extrabold tracking-tight">${escapeHtml(title)}</p>
+                ${meta ? `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/80 border border-current/15">${escapeHtml(meta)}</span>` : ''}
+              </div>
+              <p class="text-xs sm:text-sm opacity-90 mt-1">${escapeHtml(subtitle)}</p>
+            </div>
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons({ nodes: [box] });
+      }
+
+      // Core Check-In Handler
+      function processScan(rawCode, methodLabel) {
+        const cleaned = String(rawCode || '').trim();
+        if (!cleaned) return;
+
+        const student = resolveStudent(cleaned);
+        const nowStr = formatTime(new Date());
+
+        if (!student) {
+          playTone('error');
+          renderResultBanner(
+            'error',
+            '無效評估證編號',
+            '未能於 203 人名單中找到「' + cleaned + '」，請核實學生是否持有正確的 2026 余振強盃評估證。',
+            '核證失敗'
+          );
+          return;
+        }
+
+        if (student.status === 'checked') {
+          playTone('duplicate');
+          renderResultBanner(
+            'duplicate',
+            '重複掃描：' + student.id + ' ' + student.name,
+            student.school + ' · 此學生已於 ' + (student.checkedAt || '--:--:--') + ' 完成憑證報到。',
+            student.qr
+          );
+          return;
+        }
+
+        student.status = 'checked';
+        student.checkedAt = nowStr;
+        student.method = methodLabel || '條碼槍/輸入';
+
+        state.feed.unshift({
+          uid: Date.now() + '_' + student.id,
+          id: student.id,
+          qr: student.qr,
+          name: student.name,
+          school: student.school,
+          time: nowStr,
+          method: student.method,
+          status: 'checked'
+        });
+        if (state.feed.length > 60) state.feed.length = 60;
+
+        playTone('success');
+        renderResultBanner(
+          'success',
+          '報到成功：#' + student.id + ' ' + student.name,
+          student.school + (student.venue ? ' · 場地：' + student.venue : '') + ' · 報到時間 ' + nowStr + '（' + student.method + '）',
+          student.qr
+        );
+
+        saveState();
+        renderAll();
+      }
+
+      function updateStudentStatus(id, newStatus) {
+        const student = state.students.find(s => s.id === id);
+        if (!student) return;
+        const nowStr = formatTime(new Date());
+
+        if (newStatus === 'checked') {
+          student.status = 'checked';
+          student.checkedAt = nowStr;
+          student.method = '手動點名';
+          state.feed.unshift({
+            uid: Date.now() + '_' + student.id,
+            id: student.id,
+            qr: student.qr,
+            name: student.name,
+            school: student.school,
+            time: nowStr,
+            method: '手動點名',
+            status: 'checked'
+          });
+          playTone('success');
+          showToast('已標記 #' + student.id + ' ' + student.name + ' 憑證報到');
+        } else if (newStatus === 'nocert') {
+          student.status = 'nocert';
+          student.checkedAt = nowStr;
+          student.method = '未帶評估證';
+          state.feed.unshift({
+            uid: Date.now() + '_' + student.id,
+            id: student.id,
+            qr: student.qr,
+            name: student.name,
+            school: student.school,
+            time: nowStr,
+            method: '未帶評估證',
+            status: 'nocert'
+          });
+          playTone('duplicate');
+          showToast('已標記 #' + student.id + ' 為「未帶評估證／待核」', 'warn');
+        } else {
+          student.status = 'pending';
+          student.checkedAt = null;
+          student.method = null;
+          showToast('已取消 #' + student.id + ' 的報到狀態');
+        }
+
+        saveState();
+        renderAll();
+      }
+
+      // Render KPIs & School dropdown
+      function renderStats() {
+        const total = state.students.length;
+        const checked = state.students.filter(s => s.status === 'checked').length;
+        const nocert = state.students.filter(s => s.status === 'nocert').length;
+        const pending = total - checked - nocert;
+        const pct = total > 0 ? ((checked / total) * 100).toFixed(1) : '0.0';
+
+        document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-checked').textContent = checked;
+        document.getElementById('stat-rate').textContent = pct + '%';
+        document.getElementById('stat-pending').textContent = pending;
+        document.getElementById('stat-nocert').textContent = nocert;
+        document.getElementById('progress-bar').style.width = pct + '%';
+
+        document.querySelector('[data-count="all"]').textContent = total;
+        document.querySelector('[data-count="checked"]').textContent = checked;
+        document.querySelector('[data-count="pending"]').textContent = pending;
+        document.querySelector('[data-count="nocert"]').textContent = nocert;
+
+        // Populate school filter
+        const select = document.getElementById('school-filter');
+        const currentVal = state.schoolFilter;
+        const schools = Array.from(new Set(state.students.map(s => s.school).filter(Boolean))).sort();
+        select.innerHTML = '<option value="">所有小學 (' + schools.length + ')</option>' +
+          schools.map(sc => `<option value="${escapeHtml(sc)}"${sc === currentVal ? ' selected' : ''}>${escapeHtml(sc)}</option>`).join('');
+      }
+
+      // Render Live Feed
+      function renderFeed() {
+        const container = document.getElementById('recent-feed');
+        document.getElementById('feed-count').textContent = state.feed.length + ' 筆紀錄';
+
+        if (state.feed.length === 0) {
+          container.innerHTML = '<div class="p-8 text-center text-slate-400 text-sm">暫時未有掃描紀錄</div>';
+          return;
+        }
+
+        container.innerHTML = state.feed.slice(0, 20).map(item => {
+          const isNoCert = item.status === 'nocert';
+          const badge = isNoCert
+            ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">未帶證</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">已報到</span>';
+          return `
+            <div class="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-indigo-600">#${escapeHtml(item.id)}</span>
+                  <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(item.name)}</span>
+                  ${badge}
+                </div>
+                <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(item.school)} · ${escapeHtml(item.method)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono text-xs text-slate-400">${escapeHtml(item.time)}</span>
+                <button data-undo-id="${escapeHtml(item.id)}" type="button" class="text-xs text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition" title="撤銷報到">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons({ nodes: [container] });
+      }
+
+      // Render Roster Table
+      function renderTable() {
+        const q = state.search.trim().toLowerCase();
+        const filtered = state.students.filter(s => {
+          if (state.filter !== 'all' && s.status !== state.filter) return false;
+          if (state.schoolFilter && s.school !== state.schoolFilter) return false;
+          if (q) {
+            const hay = (s.id + ' ' + s.qr + ' ' + s.name + ' ' + s.school).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (state.page > totalPages) state.page = totalPages;
+        const startIdx = (state.page - 1) * PAGE_SIZE;
+        const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+        const tbody = document.getElementById('roster-tbody');
+        if (pageItems.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400 text-sm">找不到符合條件的學生紀錄</td></tr>';
+        } else {
+          tbody.innerHTML = pageItems.map(s => {
+            let statusHtml = '';
+            if (s.status === 'checked') {
+              statusHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">已憑證報到</span>';
+            } else if (s.status === 'nocert') {
+              statusHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">未帶證／待核</span>';
+            } else {
+              statusHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">尚未報到</span>';
+            }
+
+            let actionsHtml = '';
+            if (s.status === 'checked') {
+              actionsHtml = `<button data-action="pending" data-id="${s.id}" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition">取消報到</button>`;
+            } else {
+              actionsHtml = `
+                <button data-action="checked" data-id="${s.id}" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">憑證報到</button>
+                ${s.status !== 'nocert'
+                  ? `<button data-action="nocert" data-id="${s.id}" type="button" class="px-2 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition">未帶證</button>`
+                  : `<button data-action="pending" data-id="${s.id}" type="button" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 border border-slate-200 transition">重設</button>`}
+              `;
+            }
+
+            return `
+              <tr class="hover:bg-slate-50/80 transition ${s.status === 'checked' ? 'bg-emerald-50/20' : ''}">
+                <td class="py-2.5 px-4 font-mono font-bold text-slate-800">${escapeHtml(s.id)}</td>
+                <td class="py-2.5 px-4 font-mono text-xs text-slate-500">${escapeHtml(s.qr)}</td>
+                <td class="py-2.5 px-4 font-semibold text-slate-800">${escapeHtml(s.name)}</td>
+                <td class="py-2.5 px-4 text-slate-600 text-xs sm:text-sm">${escapeHtml(s.school)}</td>
+                <td class="py-2.5 px-4 text-xs font-medium text-slate-600">${escapeHtml(s.venue || '—')}</td>
+                <td class="py-2.5 px-4">${statusHtml}</td>
+                <td class="py-2.5 px-4 font-mono text-xs text-slate-500">${s.checkedAt ? escapeHtml(s.checkedAt) : '—'}</td>
+                <td class="py-2.5 px-4 text-right space-x-1 whitespace-nowrap">${actionsHtml}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        const from = filtered.length === 0 ? 0 : startIdx + 1;
+        const to = Math.min(startIdx + PAGE_SIZE, filtered.length);
+        document.getElementById('table-info').textContent = `顯示第 ${from}–${to} 筆，共 ${filtered.length} 筆`;
+        document.getElementById('page-indicator').textContent = `${state.page} / ${totalPages}`;
+        document.getElementById('btn-prev-page').disabled = state.page <= 1;
+        document.getElementById('btn-next-page').disabled = state.page >= totalPages;
+      }
+
+      function renderAll() {
+        renderStats();
+        renderFeed();
+        renderTable();
+      }
+
+      // Camera QR Scanner (html5-qrcode)
+      let html5Qr = null;
+      let camRunning = false;
+      let lastScannedCode = '';
+      let lastScannedTime = 0;
+
+      async function startCamera() {
+        const errEl = document.getElementById('camera-error');
+        errEl.classList.add('hidden');
+
+        if (typeof Html5Qrcode === 'undefined') {
+          errEl.textContent = '無法載入鏡頭掃描模組，請確認網絡連線，或改用「條碼槍／快速輸入」模式。';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        try {
+          if (!html5Qr) {
+            html5Qr = new Html5Qrcode('qr-reader');
+          }
+          document.getElementById('camera-placeholder').classList.add('hidden');
+          await html5Qr.start(
+            { facingMode: 'environment' },
+            { fps: 12, qrbox: { width: 220, height: 220 } },
+            (decodedText) => {
+              const now = Date.now();
+              if (decodedText === lastScannedCode && now - lastScannedTime < 2000) {
+                return;
+              }
+              lastScannedCode = decodedText;
+              lastScannedTime = now;
+              processScan(decodedText, '鏡頭QR掃描');
+            },
+            () => {}
+          );
+          camRunning = true;
+          document.getElementById('btn-start-cam').classList.add('hidden');
+          document.getElementById('btn-stop-cam').classList.remove('hidden');
+        } catch (err) {
+          document.getElementById('camera-placeholder').classList.remove('hidden');
+          errEl.textContent = '未能開啟鏡頭（可能未授權相機權限，或預覽環境不支援鏡頭）。請於手機/電腦瀏覽器直接開啟此 HTML 檔，或使用「條碼槍／快速輸入」模式。';
+          errEl.classList.remove('hidden');
+        }
+      }
+
+      async function stopCamera() {
+        if (html5Qr && camRunning) {
+          try {
+            await html5Qr.stop();
+          } catch (e) {}
+          camRunning = false;
+        }
+        document.getElementById('btn-start-cam').classList.remove('hidden');
+        document.getElementById('btn-stop-cam').classList.add('hidden');
+        document.getElementById('camera-placeholder').classList.remove('hidden');
+      }
+
+      // CSV / Paste Roster Parsing
+      function parseRosterText(text) {
+        const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let updatedCount = 0;
+
+        lines.forEach((line, idx) => {
+          // Skip header row if detected
+          if (idx === 0 && /姓名|編號|school|name/i.test(line)) return;
+
+          const parts = line.includes('\t')
+            ? line.split('\t').map(p => p.trim())
+            : line.split(',').map(p => p.trim().replace(/^"|"$/g, ''));
+
+          if (parts.length < 2) return;
+
+          let rawId = parts[0].toUpperCase().replace(QR_PREFIX, '');
+          if (!/^\d{1,3}$/.test(rawId)) return;
+          const id = rawId.padStart(3, '0');
+          const name = parts[1] || ('學生 #' + id);
+          const school = parts[2] || '未註明學校';
+
+          let existing = state.students.find(s => s.id === id);
+          if (existing) {
+            existing.name = name;
+            existing.school = school;
+          } else {
+            state.students.push({
+              id,
+              qr: QR_PREFIX + id,
+              name,
+              school,
+              status: 'pending',
+              checkedAt: null,
+              method: null,
+              note: ''
+            });
+          }
+          updatedCount++;
+        });
+
+        state.students.sort((a, b) => a.id.localeCompare(b.id));
+        return updatedCount;
+      }
+
+      // Export helpers
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportCSV(onlyAbsent) {
+        const statusMap = {
+          checked: '已憑證報到',
+          pending: '尚未報到',
+          nocert: '未帶評估證／待核'
+        };
+        const rows = onlyAbsent
+          ? state.students.filter(s => s.status !== 'checked')
+          : state.students;
+
+        const header = ['評估編號', 'QR編號', '學生姓名', '學校名稱', '場地', '報到狀態', '報到時間', '核證方式'];
+        const csvLines = [header.join(',')].concat(
+          rows.map(s => [
+            s.id,
+            s.qr,
+            '"' + (s.name || '').replace(/"/g, '""') + '"',
+            '"' + (s.school || '').replace(/"/g, '""') + '"',
+            '"' + (s.venue || '').replace(/"/g, '""') + '"',
+            statusMap[s.status] || s.status,
+            s.checkedAt || '',
+            s.method || ''
+          ].join(','))
+        );
+
+        const bom = '\uFEFF';
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        const fname = onlyAbsent
+          ? `YCKMC_STEM_未報到名單_${stamp}.csv`
+          : `YCKMC_STEM_完整點名表_${stamp}.csv`;
+        downloadFile(bom + csvLines.join('\r\n'), fname, 'text/csv;charset=utf-8;');
+        showToast('已匯出 ' + fname);
+      }
+
+      // Modal helpers
+      function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+      }
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      // Bind Events
+      document.getElementById('scan-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('scan-input');
+        processScan(input.value, '條碼槍/輸入');
+        input.value = '';
+        input.focus();
+      });
+
+      // Keep barcode input focused when autofocus is enabled
+      document.addEventListener('click', (e) => {
+        const autoFocus = document.getElementById('chk-autofocus').checked;
+        if (!autoFocus || state.activeTab !== 'scanner') return;
+        const tag = e.target.tagName;
+        const inModal = e.target.closest('#modal-import, #modal-export, #modal-reset');
+        if (inModal || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+        document.getElementById('scan-input').focus();
+      });
+
+      // Tabs
+      document.getElementById('tab-scanner').addEventListener('click', () => {
+        state.activeTab = 'scanner';
+        stopCamera();
+        document.getElementById('panel-scanner').classList.remove('hidden');
+        document.getElementById('panel-camera').classList.add('hidden');
+        document.getElementById('tab-scanner').className = 'px-3.5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 bg-white flex items-center gap-1.5 transition';
+        document.getElementById('tab-camera').className = 'px-3.5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-1.5 transition';
+        document.getElementById('scan-input').focus();
+      });
+
+      document.getElementById('tab-camera').addEventListener('click', () => {
+        state.activeTab = 'camera';
+        document.getElementById('panel-scanner').classList.add('hidden');
+        document.getElementById('panel-camera').classList.remove('hidden');
+        document.getElementById('tab-camera').className = 'px-3.5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 bg-white flex items-center gap-1.5 transition';
+        document.getElementById('tab-scanner').className = 'px-3.5 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-1.5 transition';
+      });
+
+      document.getElementById('btn-start-cam').addEventListener('click', startCamera);
+      document.getElementById('btn-stop-cam').addEventListener('click', stopCamera);
+
+      // Quick Demo Buttons
+      document.getElementById('btn-sim-001').addEventListener('click', () => {
+        processScan('YCKCT2526001', '條碼槍/輸入');
+      });
+
+      document.getElementById('btn-sim-random').addEventListener('click', () => {
+        const pending = state.students.filter(s => s.status === 'pending');
+        if (pending.length === 0) {
+          showToast('全部 203 位學生已完成報到！');
+          return;
+        }
+        processScan(pending[0].qr, '鏡頭QR掃描');
+      });
+
+      document.getElementById('btn-sim-invalid').addEventListener('click', () => {
+        processScan('INVALID999999', '條碼槍/輸入');
+      });
+
+      // Sound Toggle
+      function updateSoundButton() {
+        const icon = document.getElementById('icon-sound');
+        const label = document.getElementById('label-sound');
+        icon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+        icon.className = 'w-4 h-4 ' + (state.soundEnabled ? 'text-emerald-400' : 'text-slate-400');
+        label.textContent = state.soundEnabled ? '音效開' : '已靜音';
+        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('btn-sound')] });
+      }
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        updateSoundButton();
+        if (state.soundEnabled) playTone('success');
+      });
+
+      // Filter Tabs
+      document.getElementById('filter-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-btn');
+        if (!btn) return;
+        state.filter = btn.dataset.filter;
+        state.page = 1;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          if (b === btn) {
+            b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition';
+          } else {
+            b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+          }
+        });
+        renderTable();
+      });
+
+      document.getElementById('school-filter').addEventListener('change', (e) => {
+        state.schoolFilter = e.target.value;
+        state.page = 1;
+        renderTable();
+      });
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        state.page = 1;
+        renderTable();
+      });
+
+      document.getElementById('btn-prev-page').addEventListener('click', () => {
+        if (state.page > 1) { state.page--; renderTable(); }
+      });
+      document.getElementById('btn-next-page').addEventListener('click', () => {
+        state.page++; renderTable();
+      });
+
+      // Table & Feed Delegation
+      document.getElementById('roster-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        updateStudentStatus(btn.dataset.id, btn.dataset.action);
+      });
+
+      document.getElementById('recent-feed').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-undo-id]');
+        if (!btn) return;
+        updateStudentStatus(btn.dataset.undoId, 'pending');
+      });
+
+      // Modals
+      document.getElementById('btn-open-import').addEventListener('click', () => {
+        document.getElementById('import-feedback').classList.add('hidden');
+        openModal('modal-import');
+      });
+      document.getElementById('btn-open-export').addEventListener('click', () => {
+        document.getElementById('merge-feedback').classList.add('hidden');
+        openModal('modal-export');
+      });
+      document.getElementById('btn-open-reset').addEventListener('click', () => openModal('modal-reset'));
+
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+
+      // Import CSV file
+      document.getElementById('csv-file-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('paste-roster').value = reader.result;
+          showToast('已讀取檔案：' + file.name);
+        };
+        reader.readAsText(file, 'UTF-8');
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-download-template').addEventListener('click', () => {
+        const sample = '\uFEFF評估編號,學生姓名,學校名稱\r\n001,顧德翊,九龍塘學校(小學部)\r\n002,陳大文,示範小學A\r\n003,林小美,示範小學B\r\n';
+        downloadFile(sample, 'YCKMC_STEM_名單匯入範本.csv', 'text/csv;charset=utf-8;');
+      });
+
+      document.getElementById('btn-confirm-import').addEventListener('click', () => {
+        const text = document.getElementById('paste-roster').value;
+        const fb = document.getElementById('import-feedback');
+        const count = parseRosterText(text);
+        if (count === 0) {
+          fb.textContent = '未能解析任何有效行，請確認每行包含「評估編號（如 001）」及「學生姓名」。';
+          fb.className = 'text-xs font-medium text-rose-600';
+          fb.classList.remove('hidden');
+          return;
+        }
+        saveState();
+        renderAll();
+        closeModal('modal-import');
+        showToast('成功更新 ' + count + ' 位學生資料！');
+      });
+
+      // Export & Merge
+      document.getElementById('btn-export-all').addEventListener('click', () => exportCSV(false));
+      document.getElementById('btn-export-absent').addEventListener('click', () => exportCSV(true));
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const payload = {
+          event: '余振強盃 STEM in Computational Thinking 計算思維評估',
+          exportedAt: new Date().toISOString(),
+          students: state.students
+        };
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        downloadFile(JSON.stringify(payload, null, 2), `YCKMC_STEM_櫃位紀錄_${stamp}.json`, 'application/json');
+        showToast('已匯出本機 JSON 紀錄檔');
+      });
+
+      document.getElementById('json-merge-input').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+        let mergedChecked = 0;
+
+        for (const file of files) {
+          try {
+            const txt = await file.text();
+            const parsed = JSON.parse(txt);
+            const list = Array.isArray(parsed.students) ? parsed.students : [];
+            list.forEach(ext => {
+              const local = state.students.find(s => s.id === ext.id);
+              if (!local) return;
+              // Merge names if local still placeholder
+              if (local.name.startsWith('待匯入') && ext.name && !ext.name.startsWith('待匯入')) {
+                local.name = ext.name;
+                local.school = ext.school;
+              }
+              // Checked always takes precedence over pending/nocert
+              if (ext.status === 'checked' && local.status !== 'checked') {
+                local.status = 'checked';
+                local.checkedAt = ext.checkedAt || formatTime(new Date());
+                local.method = (ext.method || '他機掃描') + ' (合併)';
+                mergedChecked++;
+              } else if (ext.status === 'nocert' && local.status === 'pending') {
+                local.status = 'nocert';
+                local.checkedAt = ext.checkedAt;
+                local.method = '未帶評估證 (合併)';
+              }
+            });
+          } catch (err) {
+            // Skip invalid JSON
+          }
+        }
+
+        saveState();
+        renderAll();
+        const fb = document.getElementById('merge-feedback');
+        fb.textContent = `已完成合併 ${files.length} 個紀錄檔，新增 ${mergedChecked} 位已報到學生。`;
+        fb.classList.remove('hidden');
+        e.target.value = '';
+      });
+
+      // Reset Confirmation
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        state.students.forEach(s => {
+          s.status = 'pending';
+          s.checkedAt = null;
+          s.method = null;
+        });
+        state.feed = [];
+        saveState();
+        renderAll();
+        closeModal('modal-reset');
+        showToast('已重設全部點名狀態');
+      });
+
+      // Init
+      updateSoundButton();
+      renderAll();
+      if (window.lucide) lucide.createIcons();
+      document.getElementById('scan-input').focus();
+    })();
+  </script>
+</body>
+</html>
